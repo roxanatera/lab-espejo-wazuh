@@ -81,6 +81,17 @@ Añadido tras el mediodía, la misma sesión continuó con la FASE 2 completa (i
 
 **Resultado del día: las 6 reglas custom sonaron (58 alertas custom: 100001×29, 100002×1, 100003×7, 100004×1, 100005×1, 100006×19) y la kill chain externa quedó cubierta de punta a punta.**
 
+## Cierre del día — remediación (17:29)
+
+La puerta trasera quedó eliminada del dominio, cerrando el ciclo completo del ejercicio (el atacante la creó → el SIEM la detectó → el SOC la elimina y lo documenta):
+
+```cmd
+net user backdoor /delete     → "Se ha completado el comando correctamente"
+net user backdoor             → "El usuario no se ha encontrado" (verificación)
+```
+
+Pendiente de higiene antes de la FASE 3: snapshots de las 4 VMs con el lab sano, y tener apuntada en el gestor la contraseña actual de `serviciobackup` (la del reset del día).
+
 ## Métricas del día
 
 | Métrica | Valor |
