@@ -107,7 +107,7 @@ lab-espejo/
 | Test | Ataque simulado | Alerta esperada | Resultado |
 |------|-----------------|-----------------|-----------|
 | **A** | 5 logins fallidos contra `EMPRESA\SERVICIO_BACKUP` desde WKS01 | 100001 (nivel 10, T1110) | ✅ **5 alertas** capturadas |
-| **B** | `powershell -enc aABlAGwAbABvAA==` desde WKS01 | 100003 (nivel 10, T1027) | ✅ **6 alertas** con `commandLine` capturado |
+| **B** | `powershell -enc aABlAGwAbABvAA==` desde WKS01 | 100003 (nivel 10, T1027) | ✅ **7 alertas** con `commandLine` capturado |
 | — | Actividad normal de dominio | Reglas nativas de Sysmon | ✅ 92213 (61), 92217 (16), 60106 (190) |
 
 **Defensa en profundidad en acción**: los mismos hechos disparan reglas propias *y* reglas nativas del SIEM.

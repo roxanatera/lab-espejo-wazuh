@@ -73,6 +73,6 @@ El lab llevaba parado desde el 21/11/2026. Ese día quedamos a medias: reglas `l
 | Métrica | Valor |
 |---------|-------|
 | Incidencias diagnosticadas y resueltas | 6 |
-| Alertas custom verificadas | 11 (5 × 100001 + 6 × 100003) |
+| Alertas custom verificadas | 12 (5 × 100001 + 7 × 100003) |
 | Reglas nativas que dispararon de fondo | 92213 (61), 92217 (16), 60106 (190) |
 | Cambios de configuración revertidos | 1 (logall) |

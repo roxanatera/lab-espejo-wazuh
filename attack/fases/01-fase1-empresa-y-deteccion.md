@@ -82,7 +82,7 @@ Fichero versionado: [`detection/wazuh/local_rules.xml`](../../detection/wazuh/lo
 
 | Regla | Alertas | Agente | Nota |
 |-------|---------|--------|------|
-| 100003 | 6 | WKS01 | 1º intento (13:54 local) no alertó: el agente estaba parado — ver diario |
+| 100003 | 7 | WKS01 | 1º intento (13:54 local) no alertó: el agente estaba parado — ver diario |
 | 92213 (nativa) | 61 (35 DC-01 / 26 WKS01) | ambas | "Executable dropped in folder commonly used by malware" — nivel 15 |
 | 92217 (nativa) | 16 | ambas | Sysmon EID 11 — ficheros escritos |
 | 60106 (nativa) | 190 | ambas | Logons correctos (ruido de fondo normal del dominio) |
