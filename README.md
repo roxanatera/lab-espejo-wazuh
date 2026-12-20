@@ -1,0 +1,125 @@
+# 🖥️ Lab Espejo — Detección en dominio Active Directory con Wazuh + Sysmon
+
+> Laboratorio de ciberdefensa: una empresa falsa (`empresa.local`) levantada en VirtualBox, instrumentada con un SIEM real (Wazuh 4.7.5) y telemetría de procesos (Sysmon), con reglas de detección propias escritas "a medida" de la empresa simulada y verificadas con ataques controlados.
+
+![Estado](https://img.shields.io/badge/fase_1-completada-brightgreen) ![Plataforma](https://img.shields.io/badge/plataforma-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetría](https://img.shields.io/badge/telemetr%C3%ADa-Sysmon_(SwiftOnSecurity)-orange)
+
+---
+
+## 📌 Resumen ejecutivo
+
+| | |
+|---|---|
+| **Qué es** | Un dominio AD funcional con fallos de seguridad *a propósito*, monitorizado por un SIEM, usado para entrenar el ciclo completo **detectar → alertar → investigar**. |
+| **Qué demuestra** | Administración de AD, despliegue de agentes SIEM, escritura de reglas custom en Wazuh (XML + mapeo MITRE ATT&CK), y debugging operativo de la stack completa. |
+| **Estado** | ✅ **FASE 1 cerrada** (20/12/2026): empresa montada, 6 reglas custom desplegadas, 2 tests de ataque verificados con alertas reales (regla 100001 — fuerza bruta, regla 100003 — PowerShell ofuscado). |
+| **Siguiente** | 🔜 FASE 2: ataques reales desde Kali (fuerza bruta SMB/Kerberos, AS-REP roasting) capturados por las reglas. |
+
+---
+
+## 🧠 Qué habilidades demuestra este proyecto
+
+- **Administración de Active Directory**: promoción de DC, OUs, usuarios, cuentas de servicio, GPOs básicas.
+- **SIEM**: instalación all-in-one de Wazuh, gestión de agentes, `wazuh-db`, `remoted`, `analysisd`.
+- **Detección**: reglas custom en `local_rules.xml` con campos del decodificador Windows/Sysmon (`win.system.eventID`, `win.eventdata.image`), mapeo a **MITRE ATT&CK**.
+- **Telemetría de endpoints**: Sysmon con configuración SwiftOnSecurity, canal `eventchannel`.
+- **Redes de laboratorio**: redes host-only vs. bridged, IP estática (netplan), troubleshooting de conectividad agente↔manager.
+- **Operación**: diagnóstico de fallos reales (indexer killeado, agentes en backoff, canales de eventos rotos) — ver [diario de operación](docs/informes/2026-12-20-diario-operacion.md).
+
+---
+
+## 🗺️ Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph VirtualBox["VirtualBox — red host-only 192.168.56.0/24"]
+        KALI["🎯 kali-linux<br/>atacante<br/>(FASE 2)"]
+        DC["🏛️ DC-01<br/>Windows Server / AD DS<br/>192.168.56.10<br/>empresa.local"]
+        WKS["💻 WKS01<br/>Windows 11 Pro<br/>192.168.56.20"]
+        SRV["🛡️ WAZUH-SRV<br/>Ubuntu 22.04<br/>192.168.56.100"]
+    end
+    DC -- "agente Wazuh 4.7.5 + Sysmon (1514)" --> SRV
+    WKS -- "agente Wazuh 4.7.5 + Sysmon (1514)" --> SRV
+    KALI -. "ataques (fase 2)" .-> DC
+    KALI -. "ataques (fase 2)" .-> WKS
+```
+
+| VM | SO | Rol | IP (host-only) |
+|----|----|-----|----------------|
+| **DC-01** | Windows Server (AD DS) | Controlador de dominio `empresa.local`, DNS, share "Compartido" | `192.168.56.10` |
+| **WKS01** | Windows 11 Pro | Estación de trabajo unida al dominio | `192.168.56.20` |
+| **WAZUH-SRV** | Ubuntu 22.04 | Manager Wazuh (manager + indexer + dashboard), SSH + NAT | `192.168.56.100` |
+| **kali** | Kali Linux 2026.3 | Atacante (FASE 2) | (pendiente de fijar) |
+
+Detalles completos (credenciales *enmascaradas*, versiones, configuración de red): [docs/arquitectura.md](docs/arquitectura.md)
+
+---
+
+## 🛡️ Cobertura de detección (reglas custom)
+
+Reglas en [`detection/wazuh/local_rules.xml`](detection/wazuh/local_rules.xml), diseñadas pensando en *"¿qué es sospechoso en esta empresa concreta?"*:
+
+| ID | Nivel | Detección | Evento | MITRE |
+|----|-------|-----------|--------|-------|
+| 100001 | 10 | Fuerza bruta sobre la cuenta de servicio `SERVICIO_BACKUP` | 4625 (Security) | T1110 — Brute Force |
+| 100002 | 8 | Acceso al share "Compartido" del DC | 5140/5145 (Security) | T1078 — Valid Accounts |
+| 100003 | 10 | PowerShell con ofuscación `-enc` | Sysmon EID 1 | T1027 — Obfuscated Files |
+| 100004 | 6 | Creación de cuentas en el dominio | 4720 (Security) | T1136 — Create Account |
+| 100005 | 12 | Usuario añadido a *Admins del dominio* | 4728 (Security) | T1098 — Account Manipulation |
+| 100006 | 9 | Petición de TGT Kerberos (AS-REP roasting) | 4768 (Security) | T1558.004 — ASREPRoast |
+
+Cada regla documentada con sus **falsos positivos esperados** en: [attack/fases/01-fase1-empresa-y-deteccion.md](attack/fases/01-fase1-empresa-y-deteccion.md)
+
+---
+
+## 📅 Roadmap de fases
+
+- [x] **FASE 1 — Empresa falsa + capa de detección** *(20/12/2026)* — AD con OUs/usuarios/fallos a propósito, Wazuh + Sysmon desplegados, 6 reglas custom, tests A/B verificados.
+- [ ] **FASE 2 — Ataques controlados desde Kali**: fuerza bruta SMB (hydra), enumeración Kerberos y AS-REP roasting (GetNPUsers), volcado de shares.
+- [ ] **FASE 3 — Evasión y tuning**: probar evasión simple de las reglas (renombrar cuenta, timing de fuerza bruta) y afinar reglas/thresholds en respuesta.
+- [ ] **FASE 4 — Informe final**:ATT&CK coverage, hallazgos, hardening recomendado.
+
+---
+
+## 📁 Mapa del repositorio
+
+```
+lab-espejo/
+├── README.md                  ← este fichero
+├── docs/
+│   ├── arquitectura.md        ← máquinas, red, credenciales (enmascaradas), versiones
+│   └── informes/
+│       └── 2026-12-20-diario-operacion.md   ← troubleshooting real del día
+├── detection/
+│   ├── wazuh/local_rules.xml  ← las 6 reglas custom (desplegadas en el manager)
+│   ├── sysmon/sysmonconfig-export.xml ← config SwiftOnSecurity
+│   └── sigma/                 ← (fase 2: traducción de reglas a Sigma)
+├── attack/fases/
+│   └── 01-fase1-empresa-y-deteccion.md ← informe completo de la fase 1
+├── scripts/dc/                ← fixes de agentes (PS/CMD)
+└── capturas/                  ← evidencias de los tests
+```
+
+---
+
+## ✅ Evidencias clave (FASE 1)
+
+| Test | Ataque simulado | Alerta esperada | Resultado |
+|------|-----------------|-----------------|-----------|
+| **A** | 5 logins fallidos contra `EMPRESA\SERVICIO_BACKUP` desde WKS01 | 100001 (nivel 10, T1110) | ✅ **5 alertas** capturadas |
+| **B** | `powershell -enc aABlAGwAbABvAA==` desde WKS01 | 100003 (nivel 10, T1027) | ✅ **6 alertas** con `commandLine` capturado |
+| — | Actividad normal de dominio | Reglas nativas de Sysmon | ✅ 92213 (61), 92217 (16), 60106 (190) |
+
+**Defensa en profundidad en acción**: los mismos hechos disparan reglas propias *y* reglas nativas del SIEM.
+
+## 🔧 Lecciones aprendidas (resumen)
+
+1. **La red del lab es parte del lab**: cambiar el modo de red de la VM manager rompe silenciosamente a todos los agentes (apuntan a una IP fija). Documentado en el diario.
+2. El **indexer se puede morir en el arranque** si los servicios compiten por RAM: en ese caso arrancarlo manualmente cuando el manager ya está arriba.
+3. `wazuh-db` caído = agentes recibidos pero sin estado (aparecen como *Unknown/Disconnected* aunque el tráfico fluya por el 1514).
+4. Sin Guest Additions no hay portapapeles ni control remoto del invitado: instalarlas temprano en el lab.
+5. `logall` es la herramienta de diagnóstico definitiva para saber si un evento *llega* aunque *no alerte*.
+
+---
+
+*Lab y documentación: Julia Roxana Natera ([@roxanatera](https://github.com/roxanatera)) —dic. 2026. 100% laboratorio controlado, sin sistemas de terceros.*

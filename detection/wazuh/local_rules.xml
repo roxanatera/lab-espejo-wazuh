@@ -1,0 +1,56 @@
+<!-- Local rules corregidas - lab EMPRESA (campos win.system.eventID) -->
+
+<group name="local,windows,">
+
+  <!-- 1. Fuerza bruta sobre la cuenta de backup (4625) -->
+  <rule id="100001" level="10">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">4625</field>
+    <field name="win.eventdata.targetUserName" type="pcre2">(?i)servicio.?backup|svc.?backup</field>
+    <description>Intento fallido de login sobre la cuenta de servicio de backup (MITRE T1110)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
+  <!-- 2. Acceso al recurso compartido del DC (5140/5145) -->
+  <rule id="100002" level="8">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">5140|5145</field>
+    <field name="win.eventdata.shareName" type="pcre2">(?i)compartido</field>
+    <description>Acceso al recurso compartido Compartido en DC01 (MITRE T1078)</description>
+    <mitre><id>T1078</id></mitre>
+  </rule>
+
+  <!-- 3. PowerShell con codificacion -enc (Sysmon 1) -->
+  <rule id="100003" level="10">
+    <if_group>sysmon</if_group>
+    <field name="win.eventdata.image" type="pcre2">(?i)powershell\.exe$</field>
+    <match>-enc</match>
+    <description>PowerShell con comando ofuscado -enc en DC01/WKS01 (MITRE T1027)</description>
+    <mitre><id>T1027</id></mitre>
+  </rule>
+
+  <!-- 4. Creacion de cuenta de usuario (4720) -->
+  <rule id="100004" level="6">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">4720</field>
+    <description>Se ha creado una cuenta de usuario en el dominio (MITRE T1136)</description>
+    <mitre><id>T1136</id></mitre>
+  </rule>
+
+  <!-- 5. Miembro anadido a Admins del dominio (4728) -->
+  <rule id="100005" level="12">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">4728</field>
+    <description>Miembro anadido al grupo Admins del dominio (MITRE T1098)</description>
+    <mitre><id>T1098</id></mitre>
+  </rule>
+
+  <!-- 6. Peticion de TGT Kerberos (4768) -->
+  <rule id="100006" level="9">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">4768</field>
+    <description>Peticion de TGT Kerberos (posible AS-REP Roasting, MITRE T1558.004)</description>
+    <mitre><id>T1558.004</id></mitre>
+  </rule>
+
+</group>
