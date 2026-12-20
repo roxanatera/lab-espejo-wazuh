@@ -68,6 +68,19 @@ El lab llevaba parado desde el 21/11/2026. Ese día quedamos a medias: reglas `l
 - Reglas 100001 y 100003 **verificadas con alertas reales** (y nativas de Sysmon de bonus).
 - FASE 1: **cerrada**. Siguiente: FASE 2 (ataques desde Kali).
 
+## Tarde del 20/12 — FASE 2: la cadena de ataque completa ✅
+
+Añadido tras el mediodía, la misma sesión continuó con la FASE 2 completa (informe: [02-fase2-ataques.md](../../attack/fases/02-fase2-ataques.md)). Lecciones nuevas:
+
+8. **El ping de Windows miente por omisión**: el firewall bloquea ICMP entrante por defecto — "no responde al ping" no significa "está caído". Verificar con puertos reales (445/88) o con el estado de sus agentes en el SIEM. (Y a veces, simplemente, *la máquina estaba apagada*.)
+9. **hydra no soporta SMB signing**: contra un DC usa `netexec` (sucesor de CrackMapExec) — gestiona firmas y da resultados por credencial (`(+)`/`(-)`).
+10. **Los grupos builtin van localizados**: `"Domain Admins"` no existe en un dominio en español (`Admins. del dominio`). Enumera primero (`net group /domain`), ataca después.
+11. **Sin auditoría en origen no hay detección**: la regla 100002 era correcta pero sorda — los 5140/5145 no se generaban hasta activar `auditpol` (File Share auditing). El SCA de Wazuh (benchmark CIS) ya lo estaba señalando en WKS01.
+12. **`logall_json` como sonda de transporte** (2ª vez): distinguió "la regla no matchea" de "el evento no llega" en 2 minutos.
+13. **Kerberos como oráculo de enumeración**: `KDC_ERR_C_PRINCIPAL_UNKNOWN` vs `KDC_ERR_PREAUTH_REQUIRED` delata usuarios existentes sin credenciales.
+
+**Resultado del día: las 6 reglas custom sonaron (58 alertas custom: 100001×29, 100002×1, 100003×7, 100004×1, 100005×1, 100006×19) y la kill chain externa quedó cubierta de punta a punta.**
+
 ## Métricas del día
 
 | Métrica | Valor |

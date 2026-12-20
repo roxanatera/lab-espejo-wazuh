@@ -75,8 +75,8 @@ Cada regla documentada con sus **falsos positivos esperados** en: [attack/fases/
 ## 📅 Roadmap de fases
 
 - [x] **FASE 1 — Empresa falsa + capa de detección** *(20/12/2026)* — AD con OUs/usuarios/fallos a propósito, Wazuh + Sysmon desplegados, 6 reglas custom, tests A/B verificados.
-- [ ] **FASE 2 — Ataques controlados desde Kali**: fuerza bruta SMB (hydra), enumeración Kerberos y AS-REP roasting (GetNPUsers), volcado de shares.
-- [ ] **FASE 3 — Evasión y tuning**: probar evasión simple de las reglas (renombrar cuenta, timing de fuerza bruta) y afinar reglas/thresholds en respuesta.
+- [x] **FASE 2 — Cadena de ataque desde Kali** *(20/12/2026)* — recon + AS-REP roasting + fuerza bruta SMB + acceso al share + backdoor admin: **las 6 reglas custom detectaron**, 58 alertas custom el día. [Informe](attack/fases/02-fase2-ataques.md)
+- [ ] **FASE 3 — Evasión y correlación**: dump de credenciales en WKS01 (fallo nº 3), evasión simple de reglas (timing, renombrado), correlación por umbral (100001 externo + volumen), reglas a Sigma.
 - [ ] **FASE 4 — Informe final**:ATT&CK coverage, hallazgos, hardening recomendado.
 
 ---
