@@ -112,6 +112,26 @@ lab-espejo/
 
 **Defensa en profundidad en acción**: los mismos hechos disparan reglas propias *y* reglas nativas del SIEM.
 
+### Ataque simulado (lo que ejecuté en WKS01)
+
+<p align="center">
+  <img src="capturas/10-test-a-fuerzabruta.png" alt="5 intentos de runas contra SERVICIO_BACKUP con error 1326" width="700">
+</p>
+<p align="center">
+  <img src="capturas/13-test-b-enc.png" alt="Ejecución de powershell -enc con error esperado de hello" width="700">
+</p>
+
+### Detección (lo que vio el SOC)
+
+<p align="center">
+  <img src="capturas/11-alerta-100001.png" alt="5 alertas de la regla 100001 (nivel 10, T1110) en el dashboard de Wazuh" width="700">
+</p>
+<p align="center">
+  <img src="capturas/14-alerta-100003.png" alt="Alerta 100003 (nivel 10, T1027) y reglas nativas de Sysmon en el dashboard" width="700">
+</p>
+
+*(El error rojo de `hello` en el Test B es parte de la evidencia: demuestra que PowerShell descodificó y ejecutó el comando ofuscado — que es exactamente lo que la regla detecta.)*
+
 ## 🔧 Lecciones aprendidas (resumen)
 
 1. **La red del lab es parte del lab**: cambiar el modo de red de la VM manager rompe silenciosamente a todos los agentes (apuntan a una IP fija). Documentado en el diario.
