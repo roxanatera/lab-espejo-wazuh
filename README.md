@@ -132,6 +132,115 @@ lab-espejo/
 
 *(El error rojo de `hello` en el Test B es parte de la evidencia: demuestra que PowerShell descodificó y ejecutó el comando ofuscado — que es exactamente lo que la regla detecta.)*
 
+---
+
+## ✅ Evidencias FASE 2 — la kill chain externa, eslabón por eslabón
+
+Cada eslabón: **ejecución del ataque + alerta que generó + qué demuestra**. Informe completo: [attack/fases/02-fase2-ataques.md](attack/fases/02-fase2-ataques.md).
+
+### 🔗 Eslabón 1 — Reconocimiento (sin alerta: ruido normal)
+
+```bash
+nmap -sV -p 88,135,389,445 192.168.56.10
+```
+Un DC expone Kerberos (88), RPC (135), LDAP (389 — **revela el dominio `empresa.local`**) y SMB (445). El escaneo en sí no dispara el SIEM: detección de *scanning* = objetivo IDS/IPS (FASE 3).
+
+<p align="center">
+  <img src="capturas/20-fase2-recon.png" alt="nmap contra DC-01: 88, 135, 389, 445 abiertos, dominio empresa.local visible" width="700">
+</p>
+
+### 🔗 Eslabón 2 — AS-REP Roasting de `mariatorres` → regla 100006 (T1558.004)
+
+La cuenta con *"no requiere preautenticación Kerberos"* entrega su hash **sin contraseña ni sesión**:
+
+```
+$krb5asrep$23$mariatorres@EMPRESA:fefc30b2...   ← roba este hash y lo crackea offline
+```
+
+**Detección: 19 alertas 100006** (nivel 9, Credential Access) por las peticiones de TGT desde `192.168.56.101`.
+
+<p align="center">
+  <img src="capturas/21-fase2-asrep-hash.png" alt="GetNPUsers obtiene el hash AS-REP de mariatorres" width="700">
+</p>
+<p align="center">
+  <img src="capturas/28-alerta-100006-asrep.png" alt="Lista de alertas 100006 en el dashboard: T1558.004 Credential Access" width="700">
+</p>
+
+*(Captura adicional con el fallo previo `KDC_ERR_C_PRINCIPAL_UNKNOWN`: enumerar usuarios por errores de Kerberos es en sí una técnica de descubrimiento — ver [captura](capturas/21a-fase2-asrep-error-flag.png).)*
+
+### 🔗 Eslabón 3 — Fuerza bruta SMB sobre `serviciobackup` → regla 100001 (T1110)
+
+- `hydra` **falló contra el DC** (`invalid reply`): no soporta **SMB signing** — lección de ofensa.
+- `netexec` (sucesor de CrackMapExec) gestiona las firmas y prueba el diccionario completo:
+
+<p align="center">
+  <img src="capturas/22a-fase2-hydra-invalid-reply.png" alt="hydra falla con invalid reply por SMB signing" width="700">
+</p>
+<p align="center">
+  <img src="capturas/22b-fase2-netexec-fallos.png" alt="netexec: 7 contraseñas fallidas contra serviciobackup" width="700">
+</p>
+
+**Resultado: cuenta comprometida** — 24 alertas 100001 en DC-01 con **origen externo** `192.168.56.101`:
+
+<p align="center">
+  <img src="capturas/22-fase2-netexec-pwn3d.png" alt="netexec: empresa.local\serviciobackup:P@ss*** (Pwn3d!)" width="700">
+</p>
+
+### 🔗 Eslabón 4 — Escritura en el share "Compartido" → regla 100002 (T1078)
+
+Con la cuenta comprometida, se escribe un fichero en el share mal configurado (fallo nº 2: *Everyone* con escritura). **1 alerta 100002** (nivel 8).
+
+<p align="center">
+  <img src="capturas/23-fase2-share-put.png" alt="smbclient escribe pruebadeescritura.txt en el share del DC" width="700">
+</p>
+<p align="center">
+  <img src="capturas/30-alerta-100002-json.png" alt="JSON de la alerta 100002: shareName \\*\Compartido, origen 192.168.56.1" width="700">
+</p>
+
+*(El JSON de la alerta conserva el forense completo: `shareName`, `ipAddress` de origen, `subjectUserName: serviciobackup`.)*
+
+### 🔗 Eslabón 5 — Escalada: backdoor admin de dominio → reglas 100004 + 100005
+
+La cuenta de servicio **era Admin del dominio** (fallo nº 1): shell WMI remota y puerta trasera:
+
+```cmd
+net user backdoor P@ss*** /add                          → 4720 → ALERTA 100004
+net group "Admins. del dominio" backdoor /add           → 4728 → ALERTA 100005 (nivel 12)
+```
+
+<p align="center">
+  <img src="capturas/24-fase2-wmiexec-backdoor.png" alt="wmiexec: backdoor creado, primer intento de grupo falla por nombre localizado" width="700">
+</p>
+
+**Lección**: en un dominio en español, `"Domain Admins"` no existe — el grupo es `Admins. del dominio` (grupos builtin localizados). Enumerar antes de atacar:
+
+<p align="center">
+  <img src="capturas/25-fase2-grupos-dominio.png" alt="net group /domain: lista localizada de grupos" width="700">
+</p>
+<p align="center">
+  <img src="capturas/27-fase2-grupo-add-ok.png" alt="net group Admins. del dominio backdoor /add: completado correctamente" width="700">
+</p>
+
+**La alerta más grave del día, con detalle forense completo** (quién, a qué grupo, desde qué sesión):
+
+<p align="center">
+  <img src="capturas/26-alerta-100005-dashboard.png" alt="Alerta 100005: T1098, nivel 12, memberName CN=backdoor" width="700">
+</p>
+
+### 🎛️ Bonus — las reglas tal y como las ve el dashboard
+
+Wazuh muestra cada regla custom con su fichero de origen y patrones (el `local_rules.xml` renderizado), junto al resto de la familia:
+
+<p align="center">
+  <img src="capturas/34-regla-100001-detalle.png" alt="Regla 100001 en el dashboard: EventID 4625 + regex de la cuenta de backup" width="700">
+</p>
+<p align="center">
+  <img src="capturas/35-regla-100002-detalle.png" alt="Regla 100002 en el dashboard: EventID 5140|5145 + ShareName" width="700">
+</p>
+<p align="center">
+  <img src="capturas/36-regla-100004-detalle.png" alt="Regla 100004 en el dashboard: EventID 4720 y reglas relacionadas" width="700">
+</p>
+
 ## 🔧 Lecciones aprendidas (resumen)
 
 1. **La red del lab es parte del lab**: cambiar el modo de red de la VM manager rompe silenciosamente a todos los agentes (apuntan a una IP fija). Documentado en el diario.
