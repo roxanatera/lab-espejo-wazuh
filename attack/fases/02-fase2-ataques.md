@@ -48,6 +48,10 @@ Cualquiera puede pedir el hash de `mariatorres` (cuenta con *"no requiere preaut
 
 ![Hash AS-REP de mariatorres](../capturas/21-fase2-asrep-hash.png)
 
+**Detección en el dashboard — 19 alertas 100006 (T1558.004, Credential Access):**
+
+![Alertas 100006 en el dashboard](../capturas/28-alerta-100006-asrep.png)
+
 *Debugging previo documentado*: la cuenta de servicio **no** se llama `SERVICIO_BACKUP` (error `KDC_ERR_C_PRINCIPAL_UNKNOWN` = enumeración negativa por Kerberos — también técnica real de descubrimiento de usuarios):
 
 ![Error de flag y PRINCIPAL_UNKNOWN](../capturas/21a-fase2-asrep-error-flag.png)
@@ -85,6 +89,10 @@ Con la cuenta comprometida, se escribió en el share (fallo nº 2: *Everyone* co
 
 ![Escritura en el share](../capturas/23-fase2-share-put.png)
 
+**Detección en el dashboard con forense completo** (shareName, IP de origen `192.168.56.1`, subjectUserName):
+
+![Alerta 100002 con JSON](../capturas/30-alerta-100002-json.png)
+
 ### 3.5 Escalada: cuenta de servicio = Admin del dominio → **reglas 100004 + 100005**
 
 ```bash
@@ -118,6 +126,16 @@ net group "Admins. del dominio" backdoor /add → ✅ 4728 → ALERTA 100005 (ni
 - `memberName: CN=backdoor,CN=Users,DC=empresa,DC=local` — quién entró al grupo
 - `subjectUserName: Administrador` — desde qué sesión se hizo
 - `targetUserName: Admins. del dominio` — el grupo objetivo
+
+## 3.6 Bonus — las reglas vistas desde el dashboard
+
+Wazuh renderiza cada regla custom con su fichero y patrones — el puente visual entre el XML de `local_rules.xml` y la alerta:
+
+| Regla | Patrones visibles | Captura |
+|-------|-------------------|---------|
+| 100001 | `win.System.EventID: 4625` + regex `(?i)servicio.?backup\|svc.?backup` sobre `TargetUserName` | ![Regla 100001](../capturas/34-regla-100001-detalle.png) |
+| 100002 | `win.System.EventID: 5140\|5145` + regex sobre `ShareName` | ![Regla 100002](../capturas/35-regla-100002-detalle.png) |
+| 100004 | `win.System.EventID: 4720` | ![Regla 100004](../capturas/36-regla-100004-detalle.png) |
 
 > 📌 **Nota de transparencia**: el alta al grupo se ejecutó finalmente desde la consola local de DC-01 (`subjectUserName: Administrador`), no desde la shell de wmiexec, por lo que el alerta refleja esa sesión. La validación de detección es idéntica; para una narrativa perfecta se repetiría desde wmiexec.
 
