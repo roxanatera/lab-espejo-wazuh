@@ -1,5 +1,5 @@
 title: Acceso al proceso LSASS
-id: lab-100007
+id: f5c9b7e3-6a2d-4e85-9f47-c8b2d6a4e913
 status: experimental
 description: Un proceso no-LSASS accede a lsass.exe (posible dump de credenciales). Requiere Sysmon EID 10. Lab empresa.local.
 logsource:
@@ -7,6 +7,7 @@ logsource:
     service: sysmon
 detection:
     selection_target:
+        EventID: 10
         TargetImage|endswith: '\lsass.exe'
     filter:
         SourceImage|endswith: '\lsass.exe'

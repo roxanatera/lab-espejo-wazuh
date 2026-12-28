@@ -1,7 +1,7 @@
 title: Fuerza bruta sostenida sobre cuenta de backup (umbral)
-id: lab-100009
+id: 2e7f5a9c-b8d3-4a62-9c74-f6d8b3a5e712
 status: experimental
-description: Version con agregacion de 100001: mas de 5 fallos contra cuentas de backup en 2 minutos. Lab empresa.local.
+description: "Version con agregacion de 100001: mas de 5 fallos contra cuentas de backup en 2 minutos. Lab empresa.local."
 logsource:
     product: windows
     service: security

@@ -1,5 +1,5 @@
 title: Manipulacion del servicio RemoteRegistry
-id: lab-100011
+id: 5b9d7f3a-e2c6-4b18-8d5a-c4f9e7b3a285
 status: experimental
 description: Modificacion del registro de configuracion del servicio RemoteRegistry (pre-volcado). Requiere Sysmon EID 13. Lab empresa.local.
 logsource:

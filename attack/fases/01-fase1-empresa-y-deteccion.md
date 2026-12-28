@@ -55,8 +55,8 @@ Fichero versionado: [`detection/wazuh/local_rules.xml`](../../detection/wazuh/lo
 
 **Ejecución (WKS01):** 5 × `runas /user:EMPRESA\SERVICIO_BACKUP cmd` con contraseña incorrecta → 5 × evento 4625 → **5 alertas 100001 (nivel 10, T1110)** registradas en el dashboard y en `alerts.json`.
 
-![Test A - intentos de runas fallidos](../capturas/10-test-a-fuerzabruta.png)
-![Alertas 100001 en el dashboard](../capturas/11-alerta-100001.png)
+![Test A - intentos de runas fallidos](../../capturas/10-test-a-fuerzabruta.png)
+![Alertas 100001 en el dashboard](../../capturas/11-alerta-100001.png)
 
 **Evidencia del manager** (`/var/ossec/logs/alerts/alerts.json`, 20/12/2026):
 
@@ -68,7 +68,7 @@ Fichero versionado: [`detection/wazuh/local_rules.xml`](../../detection/wazuh/lo
 
 **Ejecución (WKS01):** `powershell -enc aABlAGwAbABvAA==` (decodifica a `hello`, inofensivo). El error rojo *"'hello' no se reconoce..."* **es la prueba de ejecución**: PowerShell descodificó y ejecutó el payload. Lo que detecta la regla no es el resultado, es el **patrón de ofuscación en la línea de comandos**.
 
-![Test B - ejecución de powershell -enc](../capturas/13-test-b-enc.png)
+![Test B - ejecución de powershell -enc](../../capturas/13-test-b-enc.png)
 
 **Resultado:** alerta **100003 (nivel 10, T1027 Defense Evasion)** con la evidencia completa capturada en el campo `win.eventdata.commandLine`:
 
@@ -76,7 +76,7 @@ Fichero versionado: [`detection/wazuh/local_rules.xml`](../../detection/wazuh/lo
 "C:\WINDOWS\...\powershell.exe" -enc aABlAGwAbABvAA==
 ```
 
-![Alertas 100003 y bonus en el dashboard](../capturas/14-alerta-100003.png)
+![Alertas 100003 y bonus en el dashboard](../../capturas/14-alerta-100003.png)
 
 **Evidencia del manager:**
 
@@ -91,7 +91,7 @@ Fichero versionado: [`detection/wazuh/local_rules.xml`](../../detection/wazuh/lo
 
 ## 5. Troubleshooting del día (resumen)
 
-El ciclo completo incluyó depuración real de la plataforma (más detalle en el [diario de operación](../docs/informes/2026-12-20-diario-operacion.md)):
+El ciclo completo incluyó depuración real de la plataforma (más detalle en el [diario de operación](../../docs/informes/2026-12-20-diario-operacion.md)):
 
 1. Manager en modo *bridged* → agentes huérfanos → restauración de host-only + netplan por MAC.
 2. `wazuh-indexer` killeado al arranque (signal 9) → arranque manual cuando el manager ya está arriba.

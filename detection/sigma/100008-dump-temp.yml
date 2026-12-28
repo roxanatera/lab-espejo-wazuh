@@ -1,5 +1,5 @@
 title: Fichero de volcado de memoria en Temp
-id: lab-100008
+id: 9a4c8f2e-7d6b-4c53-a8e9-5b3f7c9d2e46
 status: experimental
 description: Creacion de fichero .dmp en Temp (dump de LSASS). Requiere Sysmon EID 11. Lab empresa.local.
 logsource:

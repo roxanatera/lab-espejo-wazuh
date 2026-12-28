@@ -1,5 +1,5 @@
 title: Peticion de TGT Kerberos (posible AS-REP Roasting)
-id: lab-100006
+id: d8e5a3c7-4f9b-4d28-b6e4-3a7c9f5d8b26
 status: experimental
 description: Peticiones de TGT (4768). Afinar con deteccion de preauth=0/cifrado RC4. Lab empresa.local.
 logsource:

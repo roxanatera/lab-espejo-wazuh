@@ -1,5 +1,5 @@
 title: Fuerza bruta sobre la cuenta de servicio de backup
-id: lab-100001
+id: 8f2d3c1a-9b4e-4d27-a5c8-1e6f9b2d4a71
 status: experimental
 description: Intento de login fallido sobre cuentas de servicio de backup (typos incluidos). Lab empresa.local.
 logsource:

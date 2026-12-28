@@ -4,7 +4,9 @@
 
 > Laboratorio de ciberdefensa: una empresa falsa (`empresa.local`) levantada en VirtualBox, instrumentada con un SIEM real (Wazuh 4.7.5) y telemetría de procesos (Sysmon), con reglas de detección propias escritas "a medida" de la empresa simulada y verificadas con una cadena de ataque real ejecutada desde Kali.
 
-![Estado](https://img.shields.io/badge/fase_1-✓_completada-brightgreen) ![Fase 2](https://img.shields.io/badge/fase_2-✓_completada-brightgreen) ![Plataforma](https://img.shields.io/badge/plataforma-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetría](https://img.shields.io/badge/telemetría-Sysmon_(SwiftOnSecurity)-orange)
+![Estado](https://img.shields.io/badge/fase_1-✓_completada-brightgreen) ![Fase 2](https://img.shields.io/badge/fase_2-✓_completada-brightgreen) ![Plataforma](https://img.shields.io/badge/plataforma-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetría](https://img.shields.io/badge/telemetría-Sysmon_(SwiftOnSecurity)-orange) ![Fase 3](https://img.shields.io/badge/fase_3-✓_completada-brightgreen)
+
+> 🔒 **Higiene de credenciales**: las capturas con credenciales u hashes del laboratorio aparecen tapados en esta versión (entorno aislado, sin sistemas reales). Las imágenes originales permanecen en el historial de Git.
 
 ---
 
@@ -14,14 +16,14 @@
 |---|---|
 | **Qué es** | Un dominio AD funcional con fallos de seguridad *a propósito*, monitorizado por un SIEM, usado para entrenar el ciclo completo **detectar → alertar → investigar**. |
 | **Qué demuestra** | Administración de AD, despliegue de agentes SIEM, escritura de reglas custom en Wazuh (XML + mapeo MITRE ATT&CK), ejecución de una kill chain real desde una máquina externa y debugging operativo de toda la stack. |
-| **Estado** | **FASE 1 y FASE 2 cerradas** (20/12/2026): 6 reglas custom desplegadas y **las 6 verificadas con alertas reales** (58 alertas custom en el día), incluida una kill chain externa completa: reconocimiento → AS-REP roasting → fuerza bruta → acceso al share → escalada a admin del dominio. |
-| **Siguiente** | FASE 3: dump de credenciales en WKS01, correlación por umbral y traducción de reglas a Sigma. |
+| **Estado** | **FASES 1, 2 y 3 cerradas** (última: 28/12/2026): 11 reglas custom desplegadas, 9 verificadas con alertas reales, incluida la detección de **DCSync** (robo de la base de datos de credenciales del dominio). |
+| **Siguiente** | FASE 4 — informe final: cobertura ATT&CK completa, hallazgos y hardening recomendado. |
 
 ## Qué habilidades demuestra este proyecto
 
 - **Administración de Active Directory**: promoción de DC, OUs, usuarios, cuentas de servicio y fallos deliberados.
 - **SIEM**: instalación all-in-one de Wazuh, gestión de agentes, diagnóstico de `wazuh-db`/`remoted`/`analysisd`.
-- **Detección**: reglas custom en `local_rules.xml` con campos del decodificador Windows/Sysmon (`win.system.eventID`, `win.eventdata.image`) y mapeo a MITRE ATT&CK.
+- **Detección**: reglas custom en `local_rules.xml` con campos del decodificador Windows/Sysmon (`win.system.eventID`, `win.eventdata.image`) y mapeo a MITRE ATT&CK. Correlación por umbral y traducción de las 11 reglas a Sigma.
 - **Telemetría de endpoints**: Sysmon con configuración SwiftOnSecurity, canal `eventchannel`, auditoría de origen (`auditpol`).
 - **Ofensiva (laboratorio)**: nmap, impacket (GetNPUsers, wmiexec), netexec, smbclient — y sus tropiezos documentados (SMB signing, grupos localizados).
 - **Operación**: diagnóstico y resolución de 13 incidencias reales documentadas en el [diario de operación](docs/informes/2026-12-20-diario-operacion.md).
@@ -62,14 +64,21 @@ Reglas en [`detection/wazuh/local_rules.xml`](detection/wazuh/local_rules.xml), 
 | 100004 | 6 | Creación de cuentas en el dominio | 4720 (Security) | T1136 — Create Account |
 | 100005 | 12 | Usuario añadido a *Admins. del dominio* | 4728 (Security) | T1098 — Account Manipulation |
 | 100006 | 9 | Petición de TGT Kerberos (AS-REP roasting) | 4768 (Security) | T1558.004 — ASREPRoast |
+| 100007 | 12 | Acceso a la memoria de LSASS (dump de credenciales) | Sysmon EID 10 | T1003.001 — OS Credential Dumping |
+| 100008 | 10 | Fichero de volcado (`.dmp`) creado en Temp | Sysmon EID 11 | T1003.001 — OS Credential Dumping |
+| 100009 | 14 | Fuerza bruta sostenida (correlación por umbral) | correlación de 4625 | T1110 — Brute Force |
+| 100010 | 14 | DCSync: replicación de credenciales del dominio | 4662 (Security) | T1003.006 — DCSync |
+| 100011 | 10 | Manipulación de RemoteRegistry (pre-volcado) | Sysmon EID 13 | T1003.005 — Cached Credentials |
 
 Cada regla documentada con sus falsos positivos esperados y su verificación en: [attack/fases/](attack/fases/)
+
+Verificadas con alertas reales: 100001–100006 (FASES 1–2), 100010, 100011 y 100009 (FASE 3). Las reglas 100007/100008 quedaron sin verificar: el volcado clásico de LSASS está bloqueado por PPL en Windows 11 (FASE 3).
 
 ## Roadmap
 
 - [x] **FASE 1 — Empresa falsa + capa de detección** *(20/12/2026)* — AD con OUs/usuarios/fallos a propósito, Wazuh + Sysmon desplegados, 6 reglas custom, tests A/B verificados. [Informe](attack/fases/01-fase1-empresa-y-deteccion.md)
 - [x] **FASE 2 — Cadena de ataque desde Kali** *(20/12/2026)* — recon + AS-REP roasting + fuerza bruta SMB + acceso al share + backdoor admin: **las 6 reglas detectaron**, 58 alertas custom el día. [Informe](attack/fases/02-fase2-ataques.md)
-- [x] **FASE 3 — Robo de credenciales y detección DCSync** *(28/12/2026)* — PPL bloquea el dump clásico → pivote a secretsdump (T1003.005) y DCSync (T1003.006) **invisibles por defecto** → reglas 100010 (nivel 14) y 100011 escritas sobre eventos reales + **correlación por umbral (100009)** + **traducción a Sigma de las 11 reglas**. [Evidencias](#evidencias-fase-3--robo-de-credenciales-y-detección-dcsync-en-curso)
+- [x] **FASE 3 — Robo de credenciales y detección DCSync** *(28/12/2026)* — PPL bloquea el dump clásico → pivote a secretsdump (T1003.005) y DCSync (T1003.006) **invisibles por defecto** → reglas 100010 (nivel 14) y 100011 escritas sobre eventos reales + **correlación por umbral (100009)** + **traducción a Sigma de las 11 reglas**. [Evidencias](#evidencias-fase-3--robo-de-credenciales-y-detección-dcsync)
 - [ ] **FASE 4 — Informe final**: cobertura ATT&CK completa, hallazgos y hardening recomendado.
 
 ## Mapa del repositorio
@@ -83,12 +92,12 @@ lab-espejo/
 │   └── informes/
 │       └── 2026-12-20-diario-operacion.md   ← 13 incidencias reales y sus lecciones
 ├── detection/
-│   ├── wazuh/local_rules.xml  ← las 6 reglas custom (desplegadas en el manager)
+│   ├── wazuh/local_rules.xml  ← las 11 reglas custom (desplegadas en el manager)
 │   ├── sysmon/sysmonconfig-export.xml ← config SwiftOnSecurity
-│   └── sigma/                 ← (fase 3: traducción de reglas a Sigma)
+│   └── sigma/                 ← las 11 reglas traducidas a Sigma
 ├── attack/fases/              ← informes de cada fase con evidencias
 ├── scripts/dc/                ← fixes de agentes (PS/CMD)
-└── capturas/                  ← 23 evidencias de ataques y detección
+└── capturas/                  ← 30 evidencias de ataques y detección
 ```
 
 ---
@@ -210,7 +219,7 @@ Wazuh muestra cada regla custom con su fichero de origen y sus patrones — el p
 
 ---
 
-## Evidencias FASE 3 — robo de credenciales y detección DCSync *(en curso)*
+## Evidencias FASE 3 — robo de credenciales y detección DCSync
 
 La cadena más valiosa del lab: explotar el fallo nº 3 (admin del dominio con credenciales expuestas en la workstation) hasta replicar la base de datos completa de contraseñas — y hacerla visible en el SIEM.
 
@@ -244,7 +253,7 @@ Solución: reglas custom **basadas en los eventos reales observados** (lección:
 
 | Regla | Detecta | Técnica | Nivel |
 |-------|---------|---------|-------|
-| **100010** | Evento 4662 con GUID de replicación DRSUAPI (`1131f6aa...00c04fc2dcd2` — el GUID **real** de este dominio, con su cola distinta a la documentada) | T1003.006 — DCSync | **14** |
+| **100010** | Evento 4662 con GUID de replicación DRSUAPI (`1131f6aa...00c04fc2dcd2` — GUIDs canónicos de Microsoft: DS-Replication-Get-Changes / -All) | T1003.006 — DCSync | **14** |
 | **100011** | Sysmon 13 tocando `Services\RemoteRegistry\` (el secretsdump activa el servicio para volcar) | T1003.005 | 10 |
 
 **Resultado: el DCSync detectado — 52 alertas 100010 (nivel 14) en una sola ejecución:**
@@ -308,10 +317,12 @@ Repetición del secretsdump sobre WKS01 con la regla corregida (backslashes al e
 
 ### FASE 3 — pendiente
 
-- [ ] Verificar la **100011** con una repetición del secretsdump sobre WKS01
-- [ ] **Correlación por umbral** (100009): fuerza bruta externa sostenida → escalado de severidad
-- [ ] **Reglas a Sigma** (portabilidad entre SIEMs)
+- [x] Verificar la **100011** con una repetición del secretsdump sobre WKS01 *(2 alertas)*
+- [x] **Correlación por umbral** (100009): fuerza bruta sostenida → escalado a nivel 14 verificado
+- [x] **Reglas a Sigma**: las 11 reglas traducidas en [`detection/sigma/`](detection/sigma/)
 - [ ] Auditoría de directorio por GUID (para que la 100010 dependa menos del estado por defecto del DC)
+- [ ] Verificar **100007/100008** con un volcado de LSASS (el dump clásico está bloqueado por PPL)
+- [ ] Reducir falsos positivos: filtrar el grupo en 100005, la preautenticación en 100006 y excluir cuentas de equipo (`$`, replicación legítima DC↔DC) en 100010
 
 ---
 
@@ -328,7 +339,7 @@ Repetición del secretsdump sobre WKS01 con la regla corregida (backslashes al e
 9. Kerberos como oráculo de enumeración: `PRINCIPAL_UNKNOWN` vs `PREAUTH_REQUIRED` delata cuentas válidas sin credenciales.
 10. Clasifica y documenta cada cierre (TP/FP) como si lo fuera a leer otro analista: timestamps, entidades, justificación.
 11. **PPL por defecto derrota el dump clásico de LSASS**: el hardening del fabricante protege sin intervención del SOC — y obliga al atacante a pivotes (secretsdump, DCSync).
-12. **Los GUID reales pueden no coincidir con la documentación**: el DCSync de este dominio usaba `...00c04fc2dcd2` (no el `...00c04fc9dcff` de las fuentes). Escribe las reglas contra eventos reales.
+12. **Contrasta los GUID con la fuente primaria**: los derechos de replicación que usa DCSync (`1131f6aa`/`1131f6ad-9c07-11d1-f79f-00c04fc2dcd2`) son los mismos en todos los dominios (Microsoft Learn); una fuente secundaria los daba mal. La lección real se mantiene: escribe las reglas contra los eventos reales y verifica cada GUID en la documentación oficial.
 13. **El escape de backslashes en las reglas**: para pcre2, `Services\\\\RemoteRegistry` (estilo nativo de Wazuh), no `Services\\...`.
 14. **`wazuh-logtest` no replica el decoding de eventchannel de Windows**: los grupos (`windows`, `sysmon_event_*`) no se asignan en el simulador — la única prueba válida es el pipeline real.
 15. **Las detecciones invisibles por defecto**: secretsdump y DCSync no generan ni una alerta nativa — sin reglas custom, el robo total de credenciales es silencioso.

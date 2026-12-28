@@ -1,5 +1,5 @@
 title: PowerShell con comando ofuscado -enc
-id: lab-100003
+id: e9b1f4c6-8a2d-4f73-b5e9-2c8d6a3f7b12
 status: experimental
 description: Proceso powershell.exe lanzado con -enc (comando base64 ofuscado). Requiere Sysmon EID 1. Lab empresa.local.
 logsource:

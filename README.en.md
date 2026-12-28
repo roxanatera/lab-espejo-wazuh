@@ -4,7 +4,9 @@
 
 > Cyber-defense laboratory: a fake company (`empresa.local`) built on VirtualBox, instrumented with a real SIEM (Wazuh 4.7.5) and process telemetry (Sysmon), with custom detection rules written specifically for the simulated company and verified against a real attack chain executed from Kali.
 
-![Status](https://img.shields.io/badge/phase_1-✓_complete-brightgreen) ![Phase 2](https://img.shields.io/badge/phase_2-✓_complete-brightgreen) ![Platform](https://img.shields.io/badge/platform-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetry](https://img.shields.io/badge/telemetry-Sysmon_(SwiftOnSecurity)-orange)
+![Status](https://img.shields.io/badge/phase_1-✓_complete-brightgreen) ![Phase 2](https://img.shields.io/badge/phase_2-✓_complete-brightgreen) ![Platform](https://img.shields.io/badge/platform-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetry](https://img.shields.io/badge/telemetry-Sysmon_(SwiftOnSecurity)-orange) ![Phase 3](https://img.shields.io/badge/phase_3-✓_complete-brightgreen)
+
+> 🔒 **Credential hygiene**: lab credentials and hashes are masked in this version (isolated environment, no real systems). Original images remain in the Git history.
 
 ---
 
@@ -14,14 +16,14 @@
 |---|---|
 | **What it is** | A functional AD domain with *intentional* security flaws, monitored by a SIEM, used to train the full cycle **detect → alert → investigate**. |
 | **What it demonstrates** | AD administration, SIEM agent deployment, custom Wazuh rule writing (XML + MITRE ATT&CK mapping), a real external kill chain execution, and hands-on operational debugging of the whole stack. |
-| **Status** | **PHASES 1 & 2 closed** (Dec 20, 2026): 6 custom rules deployed and **all 6 verified with real alerts** (58 custom alerts in a single day), including a full external kill chain: recon → AS-REP roasting → brute force → share access → domain admin escalation. |
-| **Next** | Phase 3: credential dumping on WKS01, threshold correlation, and Sigma rule translation. |
+| **Status** | **PHASES 1, 2 & 3 closed** (last: Dec 28, 2026): 11 custom rules deployed, 9 verified with real alerts, including **DCSync** detection (theft of the domain's entire credential database). |
+| **Next** | Phase 4 — final report: full ATT&CK coverage, findings and hardening recommendations. |
 
 ## Skills demonstrated
 
 - **Active Directory administration**: DC promotion, OUs, users, service accounts and deliberate flaws.
 - **SIEM**: Wazuh all-in-one install, agent management, `wazuh-db`/`remoted`/`analysisd` troubleshooting.
-- **Detection**: custom rules in `local_rules.xml` using the Windows/Sysmon decoder fields (`win.system.eventID`, `win.eventdata.image`) with MITRE ATT&CK mapping.
+- **Detection**: custom rules in `local_rules.xml` using the Windows/Sysmon decoder fields (`win.system.eventID`, `win.eventdata.image`) with MITRE ATT&CK mapping. Threshold correlation and translation of all 11 rules to Sigma.
 - **Endpoint telemetry**: Sysmon with the SwiftOnSecurity config, `eventchannel`, source-side auditing (`auditpol`).
 - **Offense (lab)**: nmap, impacket (GetNPUsers, wmiexec), netexec, smbclient — with documented friction (SMB signing, localized group names).
 - **Operations**: 13 real incidents diagnosed and resolved in the [operations log](docs/informes/2026-12-20-diario-operacion.md) (Spanish).
@@ -62,14 +64,21 @@ Rules in [`detection/wazuh/local_rules.xml`](detection/wazuh/local_rules.xml), d
 | 100004 | 6 | Domain account creation | 4720 (Security) | T1136 — Create Account |
 | 100005 | 12 | User added to *Domain Admins* | 4728 (Security) | T1098 — Account Manipulation |
 | 100006 | 9 | Kerberos TGT request (AS-REP roasting) | 4768 (Security) | T1558.004 — ASREPRoast |
+| 100007 | 12 | Access to LSASS memory (credential dumping) | Sysmon EID 10 | T1003.001 — OS Credential Dumping |
+| 100008 | 10 | Memory-dump file (`.dmp`) created in Temp | Sysmon EID 11 | T1003.001 — OS Credential Dumping |
+| 100009 | 14 | Sustained brute force (threshold correlation) | correlation of 4625 | T1110 — Brute Force |
+| 100010 | 14 | DCSync: domain credential replication | 4662 (Security) | T1003.006 — DCSync |
+| 100011 | 10 | RemoteRegistry manipulation (pre-dumping) | Sysmon EID 13 | T1003.005 — Cached Credentials |
 
 Each rule documented with expected false positives and its verification in: [attack/fases/](attack/fases/) (Spanish)
+
+Verified with real alerts: 100001–100006 (Phases 1–2), 100010, 100011 and 100009 (Phase 3). Rules 100007/100008 remain unverified: the classic LSASS dump is blocked by PPL on Windows 11 (Phase 3).
 
 ## Roadmap
 
 - [x] **Phase 1 — Fake company + detection layer** *(Dec 20, 2026)* — AD with OUs/users/intentional flaws, Wazuh + Sysmon deployed, 6 custom rules, A/B tests verified. [Report](attack/fases/01-fase1-empresa-y-deteccion.md)
 - [x] **Phase 2 — Attack chain from Kali** *(Dec 20, 2026)* — recon + AS-REP roasting + SMB brute force + share access + admin backdoor: **all 6 rules fired**, 58 custom alerts in one day. [Report](attack/fases/02-fase2-ataques.md)
-- [ ] **Phase 3 — Evasion and correlation**: credential dumping on WKS01 (flaw #3), simple rule evasion (timing, renaming), threshold correlation (external 100001 + volume), Sigma translation.
+- [x] **Phase 3 — Credential theft and DCSync detection** *(Dec 28, 2026)* — PPL blocks the classic dump → pivot to secretsdump (T1003.005) and DCSync (T1003.006), **silent by default** → rules 100010 (level 14) and 100011 built from real events + **threshold correlation (100009)** + **all 11 rules translated to Sigma**. [Evidence in the Spanish README](README.md).
 - [ ] **Phase 4 — Final report**: full ATT&CK coverage, findings and hardening recommendations.
 
 ## Repository map
@@ -83,12 +92,12 @@ lab-espejo/
 │   └── informes/
 │       └── 2026-12-20-diario-operacion.md   ← 13 real incidents and lessons
 ├── detection/
-│   ├── wazuh/local_rules.xml  ← the 6 custom rules (deployed on the manager)
+│   ├── wazuh/local_rules.xml  ← the 11 custom rules (deployed on the manager)
 │   ├── sysmon/sysmonconfig-export.xml ← SwiftOnSecurity config
-│   └── sigma/                 ← (phase 3: Sigma translation)
+│   └── sigma/                 ← the 11 rules translated to Sigma
 ├── attack/fases/              ← per-phase reports with evidence
 ├── scripts/dc/                ← agent fixes (PS/CMD)
-└── capturas/                  ← 23 attack & detection evidence screenshots
+└── capturas/                  ← 30 attack & detection evidence screenshots
 ```
 
 ---
@@ -222,6 +231,14 @@ Wazuh displays each custom rule with its source file and patterns — the visual
 8. **Windows ping lies by default**: inbound ICMP is blocked out of the box — verify with real ports, not ping.
 9. Kerberos as an enumeration oracle: `PRINCIPAL_UNKNOWN` vs `PREAUTH_REQUIRED` reveals valid accounts without credentials.
 10. Classify and document every closure (TP/FP) as if another analyst will read it: timestamps, entities, justification.
+11. **Default PPL defeats the classic LSASS dump**: vendor hardening protects out of the box — and forces attacker pivots (secretsdump, DCSync).
+12. **Check GUIDs against the primary source**: the DCSync replication rights (`1131f6aa`/`1131f6ad-9c07-11d1-f79f-00c04fc2dcd2`) are identical in every domain (Microsoft Learn); a secondary source had them wrong. Write rules against real events and verify each GUID in the official docs.
+13. **Backslash escaping in rules**: for pcre2 fields use the native Wazuh style (`Services\\\\RemoteRegistry`), not `Services\\...`.
+14. **`wazuh-logtest` does not replicate Windows eventchannel decoding**: groups (`windows`, `sysmon_event_*`) are not assigned in the simulator — the only valid test is the real pipeline.
+15. **Invisible-by-default detections**: secretsdump and DCSync generate zero native alerts — without custom rules, total credential theft is silent.
+16. **Snapshots restore everything**: including missing Guest Additions (and a broken clipboard).
+17. **In Wazuh, `frequency`/`timeframe` are attributes of `<rule>`**: as child elements, analysisd rejects the rule and the manager goes down — validate the XML before hot-restarting.
+18. **Threshold test with no lockout risk**: brute-force a non-existent user that still matches the rule regex — 4625 records the attempted name either way.
 
 ---
 
