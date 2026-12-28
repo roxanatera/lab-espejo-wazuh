@@ -69,7 +69,7 @@ Cada regla documentada con sus falsos positivos esperados y su verificación en:
 
 - [x] **FASE 1 — Empresa falsa + capa de detección** *(20/12/2026)* — AD con OUs/usuarios/fallos a propósito, Wazuh + Sysmon desplegados, 6 reglas custom, tests A/B verificados. [Informe](attack/fases/01-fase1-empresa-y-deteccion.md)
 - [x] **FASE 2 — Cadena de ataque desde Kali** *(20/12/2026)* — recon + AS-REP roasting + fuerza bruta SMB + acceso al share + backdoor admin: **las 6 reglas detectaron**, 58 alertas custom el día. [Informe](attack/fases/02-fase2-ataques.md)
-- [ ] **FASE 3 — Evasión y correlación**: dump de credenciales en WKS01 (fallo nº 3), evasión simple de reglas (timing, renombrado), correlación por umbral (100001 externo + volumen), reglas a Sigma.
+- [~] **FASE 3 — Robo de credenciales y detección DCSync** *(28/12/2026, en curso)* — PPL bloquea el dump clásico → pivote a secretsdump (T1003.005) y DCSync (T1003.006) **invisibles por defecto** → reglas 100010 (nivel 14) y 100011 escritas sobre eventos reales; DCSync ya detectado (52 alertas).
 - [ ] **FASE 4 — Informe final**: cobertura ATT&CK completa, hallazgos y hardening recomendado.
 
 ## Mapa del repositorio
@@ -210,6 +210,68 @@ Wazuh muestra cada regla custom con su fichero de origen y sus patrones — el p
 
 ---
 
+## Evidencias FASE 3 — robo de credenciales y detección DCSync *(en curso)*
+
+La cadena más valiosa del lab: explotar el fallo nº 3 (admin del dominio con credenciales expuestas en la workstation) hasta replicar la base de datos completa de contraseñas — y hacerla visible en el SIEM.
+
+### 3.1 El dump clásico de LSASS está muerto: PPL por defecto
+
+`RunAsPPL = 0x2` en WKS01: LSASS corre como *Protected Process Light* (protección por defecto de Windows 11). El volcado clásico con `comsvcs.dll` falla silenciosamente — incluso como SYSTEM. **El hardening por defecto del fabricante derrota la técnica T1003.001 clásica.**
+
+### 3.2 `secretsdump` sobre WKS01 — credenciales cacheadas (T1003.005)
+
+`impacket-secretsdump` extrae, por SMB puro (sin tocar LSASS ni PPL): hashes locales, **credenciales cacheadas de dominio (DCC2)** — incluida la de `adminjefe`, el admin del dominio logado en la workstation —, LSA secrets y claves DPAPI.
+
+<p align="center">
+  <img src="capturas/42-fase3-secretsdump-wks01.png" alt="secretsdump en WKS01: SAM, DCC2 de adminjefe, LSA secrets y DPAPI" width="700">
+</p>
+
+> ⚠️ Las capturas muestran hashes de un **laboratorio aislado y sin servicios reales**. En producción jamás se documentaría así.
+
+### 3.3 DCSync contra DC-01 — la base de datos entera del dominio (T1003.006)
+
+Con la cuenta de servicio siendo *Admins. del dominio*, `secretsdump` contra el DC replica la base de datos NTDS completa vía **DRSUAPI**: todos los hashes NTLM, incluido **`krbtgt`** — la llave con la que se forjan *Golden Tickets*.
+
+<p align="center">
+  <img src="capturas/43-fase3-dcsync.png" alt="secretsdump contra DC-01: DRSUAPI y hash de krbtgt" width="700">
+</p>
+
+### 3.4 El SOC por defecto fue ciego — y lo hicimos ver
+
+**Hallazgo de la fase**: ni una sola alerta nativa por estos dos ataques (ni el volcado local ni el DCSync). Con la telemetría por defecto, un atacante roba toda la base de datos de contraseñas **sin que el SIEM diga nada**.
+
+Solución: reglas custom **basadas en los eventos reales observados** (lección: testear contra el pipeline real, no contra documentación):
+
+| Regla | Detecta | Técnica | Nivel |
+|-------|---------|---------|-------|
+| **100010** | Evento 4662 con GUID de replicación DRSUAPI (`1131f6aa...00c04fc2dcd2` — el GUID **real** de este dominio, con su cola distinta a la documentada) | T1003.006 — DCSync | **14** |
+| **100011** | Sysmon 13 tocando `Services\RemoteRegistry\` (el secretsdump activa el servicio para volcar) | T1003.005 | 10 |
+
+**Resultado: el DCSync detectado — 52 alertas 100010 (nivel 14) en una sola ejecución:**
+
+<p align="center">
+  <img src="capturas/44-alerta-100010-dcsync.png" alt="Alertas 100010: DCSync T1003.006 nivel 14 en el dashboard" width="700">
+</p>
+
+### 3.5 Nota de troubleshooting
+
+El intento de habilitar la auditoría de directorio con `auditpol` falló con `0x00000057` (nombres de subcategoría no válidos en esta build localizada) — documentado como pendiente de resolver por GUID (`auditpol /list /subcategory:*`).
+
+<p align="center">
+  <img src="capturas/45-fase3-auditpol-error.png" alt="auditpol falla con parametro no correcto en ambas variantes" width="700">
+</p>
+
+> *Curiosidad operativa: la ventana muestra que DC-01 corre desde el snapshot `fase2-limpia-2026-12-20` — otro recordatorio de que los snapshots restauran también sus Guest Additions (y su ausencia de portapapeles).*
+
+### FASE 3 — pendiente
+
+- [ ] Verificar la **100011** con una repetición del secretsdump sobre WKS01
+- [ ] **Correlación por umbral** (100009): fuerza bruta externa sostenida → escalado de severidad
+- [ ] **Reglas a Sigma** (portabilidad entre SIEMs)
+- [ ] Auditoría de directorio por GUID (para que la 100010 dependa menos del estado por defecto del DC)
+
+---
+
 ## Lecciones aprendidas
 
 1. **La red del lab es parte del lab**: cambiar el modo de red del manager rompe silenciosamente a todos los agentes (IP fija). Documentado en el diario.
@@ -222,6 +284,12 @@ Wazuh muestra cada regla custom con su fichero de origen y sus patrones — el p
 8. **El ping de Windows miente por omisión**: ICMP entrante bloqueado por defecto — verifica con puertos reales, no con ping.
 9. Kerberos como oráculo de enumeración: `PRINCIPAL_UNKNOWN` vs `PREAUTH_REQUIRED` delata cuentas válidas sin credenciales.
 10. Clasifica y documenta cada cierre (TP/FP) como si lo fuera a leer otro analista: timestamps, entidades, justificación.
+11. **PPL por defecto derrota el dump clásico de LSASS**: el hardening del fabricante protege sin intervención del SOC — y obliga al atacante a pivotes (secretsdump, DCSync).
+12. **Los GUID reales pueden no coincidir con la documentación**: el DCSync de este dominio usaba `...00c04fc2dcd2` (no el `...00c04fc9dcff` de las fuentes). Escribe las reglas contra eventos reales.
+13. **El escape de backslashes en las reglas**: para pcre2, `Services\\\\RemoteRegistry` (estilo nativo de Wazuh), no `Services\\...`.
+14. **`wazuh-logtest` no replica el decoding de eventchannel de Windows**: los grupos (`windows`, `sysmon_event_*`) no se asignan en el simulador — la única prueba válida es el pipeline real.
+15. **Las detecciones invisibles por defecto**: secretsdump y DCSync no generan ni una alerta nativa — sin reglas custom, el robo total de credenciales es silencioso.
+16. **Los snapshots restauran TODO**: incluidas las Guest Additions ausentes (y su portapapeles roto).
 
 ---
 

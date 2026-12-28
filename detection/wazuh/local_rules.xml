@@ -64,9 +64,26 @@
   <!-- 8. Fichero de volcado de memoria en temp -->
   <rule id="100008" level="10">
     <if_group>sysmon_event_11</if_group>
-    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\temp\\.*\.dmp$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\\\temp\\\\.*\\.dmp$</field>
     <description>Fichero de volcado de memoria creado en Temp (MITRE T1003.001)</description>
     <mitre><id>T1003.001</id></mitre>
+  </rule>
+
+  <!-- 9. DCSync: replicacion de directorio solicitada (4662 con GUIDs DRSUAPI - observados y canonicos) -->
+  <rule id="100010" level="14">
+    <if_group>windows</if_group>
+    <field name="win.system.eventID">4662</field>
+    <field name="win.eventdata.properties" type="pcre2">(?i)1131f6(aa|ad)-9c07-11d1-f79f-00c04f(c2dcd2|c9dcff)</field>
+    <description>DCSync: solicitud de replicacion de credenciales del dominio (MITRE T1003.006)</description>
+    <mitre><id>T1003.006</id></mitre>
+  </rule>
+
+  <!-- 10. Manipulacion del servicio RemoteRegistry (pre-volcado de credenciales) -->
+  <rule id="100011" level="10">
+    <if_group>sysmon_event_13</if_group>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)Services\\\\RemoteRegistry\\\\</field>
+    <description>Manipulacion del servicio RemoteRegistry: posible preparacion de volcado de credenciales (MITRE T1003.005)</description>
+    <mitre><id>T1003.005</id></mitre>
   </rule>
 
 </group>
