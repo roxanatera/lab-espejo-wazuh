@@ -1,0 +1,17 @@
+title: PowerShell con comando ofuscado -enc
+id: lab-100003
+status: experimental
+description: Proceso powershell.exe lanzado con -enc (comando base64 ofuscado). Requiere Sysmon EID 1. Lab empresa.local.
+logsource:
+    product: windows
+    service: sysmon
+detection:
+    selection:
+        EventID: 1
+        Image|endswith: '\powershell.exe'
+        CommandLine|contains: '-enc'
+    condition: selection
+tags:
+    - attack.defense_evasion
+    - attack.t1027
+level: high

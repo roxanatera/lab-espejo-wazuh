@@ -69,7 +69,7 @@ Cada regla documentada con sus falsos positivos esperados y su verificación en:
 
 - [x] **FASE 1 — Empresa falsa + capa de detección** *(20/12/2026)* — AD con OUs/usuarios/fallos a propósito, Wazuh + Sysmon desplegados, 6 reglas custom, tests A/B verificados. [Informe](attack/fases/01-fase1-empresa-y-deteccion.md)
 - [x] **FASE 2 — Cadena de ataque desde Kali** *(20/12/2026)* — recon + AS-REP roasting + fuerza bruta SMB + acceso al share + backdoor admin: **las 6 reglas detectaron**, 58 alertas custom el día. [Informe](attack/fases/02-fase2-ataques.md)
-- [~] **FASE 3 — Robo de credenciales y detección DCSync** *(28/12/2026, en curso)* — PPL bloquea el dump clásico → pivote a secretsdump (T1003.005) y DCSync (T1003.006) **invisibles por defecto** → reglas 100010 (nivel 14) y 100011 escritas sobre eventos reales; DCSync ya detectado (52 alertas).
+- [x] **FASE 3 — Robo de credenciales y detección DCSync** *(28/12/2026)* — PPL bloquea el dump clásico → pivote a secretsdump (T1003.005) y DCSync (T1003.006) **invisibles por defecto** → reglas 100010 (nivel 14) y 100011 escritas sobre eventos reales + **correlación por umbral (100009)** + **traducción a Sigma de las 11 reglas**. [Evidencias](#evidencias-fase-3--robo-de-credenciales-y-detección-dcsync-en-curso)
 - [ ] **FASE 4 — Informe final**: cobertura ATT&CK completa, hallazgos y hardening recomendado.
 
 ## Mapa del repositorio
@@ -263,6 +263,49 @@ El intento de habilitar la auditoría de directorio con `auditpol` falló con `0
 
 > *Curiosidad operativa: la ventana muestra que DC-01 corre desde el snapshot `fase2-limpia-2026-12-20` — otro recordatorio de que los snapshots restauran también sus Guest Additions (y su ausencia de portapapeles).*
 
+### 3.6 Correlación por umbral — regla 100009 (T1110)
+
+Regla compuesta: **más de 5 alertas 100001 en una ventana de 2 minutos** → escalado a nivel 14 ("fuerza bruta sostenida"). La sintaxis de Wazuh para la agregación: `frequency` y `timeframe` van como **atributos** de la etiqueta `<rule>`, no como elementos hijos.
+
+Test seguro contra bloqueo de cuentas: fuerza bruta contra un usuario **inexistente que matchea la regex** de la regla (`svc_backup_test`) — los 4625 registran el nombre intentado exista o no, y así no se toca la cuenta real:
+
+```bash
+printf 'svc_backup_test\n' > users.txt
+printf 'wrong1\n...\nwrong7\n' > pass.txt
+netexec smb 192.168.56.10 -u users.txt -p pass.txt --continue-on-success
+```
+
+<p align="center">
+  <img src="capturas/47-fase3-netexec-umbral.png" alt="netexec: 7 fallos contra svc_backup_test en una ventana" width="700">
+</p>
+
+**La escalada disparó — nivel 14 al superar el umbral:**
+
+<p align="center">
+  <img src="capturas/48-alerta-100009-umbral.png" alt="Alerta 100009: fuerza bruta sostenida, nivel 14, T1110" width="700">
+</p>
+
+### 3.7 Reglas a Sigma — portabilidad entre SIEMs
+
+Las 11 reglas custom traducidas a formato Sigma en [`detection/sigma/`](detection/sigma/) (una por fichero, con MITRE incluido), para poder portarlas a Elastic, Splunk, LimaCharlie… sin reescribirlas.
+
+### 3.8 Verificación final de la 100011
+
+Repetición del secretsdump sobre WKS01 con la regla corregida (backslashes al estilo nativo): **2 alertas 100011** (T1003.005) — una por la activación del servicio y otra por su desactivación. Y de nuevo **defensa en profundidad**: junto a ellas la nativa 61104 (*Service startup type was changed*).
+
+<p align="center">
+  <img src="capturas/46-alerta-100011-dashboard.png" alt="Alertas 100011 junto a la nativa 61104 en el dashboard" width="700">
+</p>
+
+## Cuadro final de la FASE 3
+
+| Técnica | Regla | Verificación |
+|---------|-------|--------------|
+| T1003.001 — dump clásico de LSASS | 100007/100008 | Bloqueada por **PPL** por defecto (documentado) |
+| T1003.005 — secretsdump local (SAM/LSA/DCC2) | **100011** | ✅ 2 alertas |
+| T1003.006 — DCSync (NTDS completa + krbtgt) | **100010** | ✅ 52 alertas (nivel 14) |
+| T1110 — fuerza bruta sostenida (umbral) | **100009** | ✅ 1 alerta de escalado (nivel 14) |
+
 ### FASE 3 — pendiente
 
 - [ ] Verificar la **100011** con una repetición del secretsdump sobre WKS01
@@ -290,6 +333,8 @@ El intento de habilitar la auditoría de directorio con `auditpol` falló con `0
 14. **`wazuh-logtest` no replica el decoding de eventchannel de Windows**: los grupos (`windows`, `sysmon_event_*`) no se asignan en el simulador — la única prueba válida es el pipeline real.
 15. **Las detecciones invisibles por defecto**: secretsdump y DCSync no generan ni una alerta nativa — sin reglas custom, el robo total de credenciales es silencioso.
 16. **Los snapshots restauran TODO**: incluidas las Guest Additions ausentes (y su portapapeles roto).
+17. **En Wazuh, `frequency`/`timeframe` son atributos de `<rule>`**: como elementos hijos, el analysisd rechaza la regla y el manager cae — valida el XML antes de reiniciar en caliente.
+18. **Test de umbral sin riesgo de bloqueo**: fuerza bruta contra un usuario inexistente que matchea la regex — el 4625 registra el nombre intentado igual.
 
 ---
 

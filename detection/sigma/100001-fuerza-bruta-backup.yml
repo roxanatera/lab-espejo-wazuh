@@ -1,0 +1,16 @@
+title: Fuerza bruta sobre la cuenta de servicio de backup
+id: lab-100001
+status: experimental
+description: Intento de login fallido sobre cuentas de servicio de backup (typos incluidos). Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+        TargetUserName|re: '(?i)servicio.?backup|svc.?backup'
+    condition: selection
+tags:
+    - attack.credential_access
+    - attack.t1110
+level: high

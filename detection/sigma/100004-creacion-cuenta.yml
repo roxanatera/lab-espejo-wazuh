@@ -1,0 +1,15 @@
+title: Creacion de cuenta de usuario en el dominio
+id: lab-100004
+status: experimental
+description: Se ha creado una cuenta de usuario (eventos 4720). Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4720
+    condition: selection
+tags:
+    - attack.persistence
+    - attack.t1136
+level: low

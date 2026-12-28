@@ -1,0 +1,16 @@
+title: DCSync - solicitud de replicacion de directorio
+id: lab-100010
+status: experimental
+description: Evento 4662 con derechos de replicacion (DRSUAPI). Ojo: verificar el GUID contra los eventos reales del dominio (pueden variar). Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4662
+        Properties|re: '(?i)1131f6(aa|ad)-9c07-11d1-f79f-00c04f(c2dcd2|c9dcff)'
+    condition: selection
+tags:
+    - attack.credential_access
+    - attack.t1003.006
+level: critical

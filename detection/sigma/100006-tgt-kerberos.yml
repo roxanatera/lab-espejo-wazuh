@@ -1,0 +1,15 @@
+title: Peticion de TGT Kerberos (posible AS-REP Roasting)
+id: lab-100006
+status: experimental
+description: Peticiones de TGT (4768). Afinar con deteccion de preauth=0/cifrado RC4. Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4768
+    condition: selection
+tags:
+    - attack.credential_access
+    - attack.t1558.004
+level: medium

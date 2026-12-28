@@ -69,6 +69,13 @@
     <mitre><id>T1003.001</id></mitre>
   </rule>
 
+  <!-- 11. Correlacion: fuerza bruta sostenida (escalado de 100001 por umbral) -->
+  <rule id="100009" level="14" frequency="5" timeframe="120">
+    <if_matched_sid>100001</if_matched_sid>
+    <description>Fuerza bruta sostenida sobre la cuenta de servicio de backup: umbral superado en ventana de tiempo (MITRE T1110)</description>
+    <mitre><id>T1110</id></mitre>
+  </rule>
+
   <!-- 9. DCSync: replicacion de directorio solicitada (4662 con GUIDs DRSUAPI - observados y canonicos) -->
   <rule id="100010" level="14">
     <if_group>windows</if_group>

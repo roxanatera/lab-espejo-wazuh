@@ -1,0 +1,16 @@
+title: Manipulacion del servicio RemoteRegistry
+id: lab-100011
+status: experimental
+description: Modificacion del registro de configuracion del servicio RemoteRegistry (pre-volcado). Requiere Sysmon EID 13. Lab empresa.local.
+logsource:
+    product: windows
+    service: sysmon
+detection:
+    selection:
+        EventID: 13
+        TargetObject|re: '(?i)Services\\RemoteRegistry\\'
+    condition: selection
+tags:
+    - attack.credential_access
+    - attack.t1003.005
+level: high

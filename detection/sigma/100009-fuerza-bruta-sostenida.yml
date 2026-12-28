@@ -1,0 +1,16 @@
+title: Fuerza bruta sostenida sobre cuenta de backup (umbral)
+id: lab-100009
+status: experimental
+description: Version con agregacion de 100001: mas de 5 fallos contra cuentas de backup en 2 minutos. Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 4625
+        TargetUserName|re: '(?i)servicio.?backup|svc.?backup'
+    condition: selection | count(TargetUserName) by Computer > 5
+tags:
+    - attack.credential_access
+    - attack.t1110
+level: critical

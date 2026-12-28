@@ -1,0 +1,16 @@
+title: Acceso al recurso compartido del DC
+id: lab-100002
+status: experimental
+description: Acceso al share "Compartido" del controlador de dominio. Lab empresa.local.
+logsource:
+    product: windows
+    service: security
+detection:
+    selection:
+        EventID: 5140
+        ShareName|re: '(?i)compartido'
+    condition: selection
+tags:
+    - attack.lateral_movement
+    - attack.t1078
+level: medium
