@@ -64,7 +64,7 @@
   <!-- 8. Fichero de volcado de memoria en temp -->
   <rule id="100008" level="10">
     <if_group>sysmon_event_11</if_group>
-    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\\\temp\\\\.*\\.dmp$</field>
+    <field name="win.eventdata.targetFilename" type="pcre2">(?i)\\\\temp\\\\.*\.dmp$</field>
     <description>Fichero de volcado de memoria creado en Temp (MITRE T1003.001)</description>
     <mitre><id>T1003.001</id></mitre>
   </rule>

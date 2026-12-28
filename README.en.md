@@ -6,7 +6,7 @@
 
 ![Status](https://img.shields.io/badge/phase_1-✓_complete-brightgreen) ![Phase 2](https://img.shields.io/badge/phase_2-✓_complete-brightgreen) ![Platform](https://img.shields.io/badge/platform-VirtualBox_7.2-blue) ![SIEM](https://img.shields.io/badge/SIEM-Wazuh_4.7.5-blueviolet) ![Telemetry](https://img.shields.io/badge/telemetry-Sysmon_(SwiftOnSecurity)-orange) ![Phase 3](https://img.shields.io/badge/phase_3-✓_complete-brightgreen)
 
-> 🔒 **Credential hygiene**: lab credentials and hashes are masked in this version (isolated environment, no real systems). Original images remain in the Git history.
+> 🔒 **Credential hygiene**: lab credentials and hashes are masked in this version (isolated environment, no real systems). 
 
 ---
 
